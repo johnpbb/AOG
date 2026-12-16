@@ -67,6 +67,7 @@ export function RegistrationsList({ registrationOnly = false }: { registrationOn
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [showImporter, setShowImporter] = useState(false);
   const [showReissue, setShowReissue] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [detailsReg, setDetailsReg] = useState<any | null>(null);
   const [amendReg, setAmendReg] = useState<any | null>(null);
@@ -98,6 +99,27 @@ export function RegistrationsList({ registrationOnly = false }: { registrationOn
       console.error("Error fetching registrations:", error);
     } finally {
       if (!silent) setLoading(false);
+    }
+  };
+
+  // Same file as Reports → Registration Report (CSV).
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const res = await fetch("/api/admin/reports?type=registrations&format=csv");
+      if (!res.ok) throw new Error(`Server error ${res.status}`);
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `registrations-${new Date().toISOString().split("T")[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Could not export registrations. Please try again.");
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -225,10 +247,19 @@ export function RegistrationsList({ registrationOnly = false }: { registrationOn
             <Upload className="h-4 w-4" />
             Import CSV
           </Button>
-          <Button variant="outline" className="gap-2">
-            <Download className="h-4 w-4" />
-            Export CSV
-          </Button>
+          {/* Registration Desk staff have no access to the reports API. */}
+          {!registrationOnly && (
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={handleExport}
+              disabled={exporting}
+              title="Download all registrations (search and filters are not applied)"
+            >
+              {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              Export CSV
+            </Button>
+          )}
         </div>
       </div>
 
